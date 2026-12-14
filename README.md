@@ -7,8 +7,8 @@
 
 | Скилл | Зачем | Версия |
 |---|---|---|
-| `project-agent-setup` | Структура проекта под агентов: AGENTS.md-маршрутизатор, docs/, coordination/, task.ps1 | 1.2 |
-| `project-agent-workflow` | Ежедневная работа агента с Git: броня задачи, ветка, PR, handoff | 1.1 |
+| `project-agent-setup` | Структура проекта под агентов: AGENTS.md-маршрутизатор, docs/, coordination/, задачник по режиму (Issues / task.ps1) | 1.3 |
+| `project-agent-workflow` | Ежедневная работа агента с GitHub: задачи в Issues (бронь = assignee), ветка, PR, handoff | 1.2 |
 | `ponytail` | Минимальное полное изменение (ленивый сеньор): lite / full / ultra | 1.0 |
 | `ub-mode` | Дисциплина First Make it Work → Then Make it Right → Practice | 1.0 |
 | `skills-sync` | Обновление скиллов и детекция расхождений копий с репозиторием | 1.1 |
@@ -68,7 +68,7 @@ bash tests/run-all.sh
 |---|---|
 | `check.py` | frontmatter, параметры скриптов в документации, ссылки на файлы и разделы, остатки чужого проекта |
 | `t_task.sh` | `task.ps1`: 61 проверка exit-кодов и содержимого `TASKS.md` |
-| `t_doccmds.sh` | каждая командная строка `commands.md` выполняется в Git Bash по порядку |
+| `t_doccmds.sh` | каждая командная строка `commands.md` выполняется в Git Bash по порядку (gh-строки пропускаются — их закрывает живой прогон и плагин github) |
 | `t_sync.sh` | `sync.ps1`: 20 сценариев в песочнице с локальным remote |
 
 Нужны Git Bash, PowerShell и Python 3 (только для `check.py`).
@@ -79,6 +79,11 @@ bash tests/run-all.sh
   в уже настроенном проекте. `ponytail` — КАК пишется код (объём диффа). `ub-mode` — дисциплина
   процесса (фазы, TDD). `skills-sync` — актуальность самих скиллов. Всё вместе они совместимы:
   активными могут быть несколько одновременно, зоны не пересекаются.
+
+Механика gh — скиллы плагина **github** (`github:setup` — преflight и вход, `github:repo` — клон,
+`github:issue` — создание/labels, `github:pr` — PR); наши скиллы задают поверх только правила
+проекта: `#N:` в коммитах, слияние `--merge` без сквоша, шаблон тела PR, бронь = assignee +
+reserve-комментарий.
 
 ## Добавить новый скилл
 
