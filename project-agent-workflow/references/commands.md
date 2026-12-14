@@ -2,6 +2,11 @@
 
 Все команды — из корня проекта. `T-002` и `T-002-outbox` заменяйте на свои.
 
+Пути — через `/`: они одинаково работают в PowerShell и в Git Bash (оболочка агента ZCode).
+Строки с cmdlet (`Get-Content`, `Get-ChildItem`, `Copy-Item`, `New-Item`, `Move-Item`) — это PowerShell:
+в bash выполни их как `powershell -Command "<строка>"` или замени на `cat` / `ls` / `cp` / `mkdir -p` / `mv`.
+Файлы читай инструментом чтения: без shell и без проблем с кодировкой кириллицы.
+
 ## Начало сессии
 
 ```powershell
@@ -9,26 +14,26 @@ git status -sb
 git fetch --all --prune
 git switch main
 git pull --ff-only
-Get-Content coordination\STATE.md -Encoding UTF8
-powershell -File scripts\task.ps1 -List -Status in-progress
-powershell -File scripts\task.ps1 -List
-Get-ChildItem coordination\messages\<ИМЯ> -ErrorAction SilentlyContinue
+Get-Content coordination/STATE.md -Encoding UTF8
+powershell -File scripts/task.ps1 -List -Status in-progress
+powershell -File scripts/task.ps1 -List
+Get-ChildItem coordination/messages/<ИМЯ> -ErrorAction SilentlyContinue
 ```
 
 ## Задача и ветка
 
 ```powershell
-powershell -File scripts\task.ps1 -Show T-002
-powershell -File scripts\task.ps1 -Reserve T-002
-git switch -c T-002-outbox
+powershell -File scripts/task.ps1 -Show T-002
+powershell -File scripts/task.ps1 -Reserve T-002
 
 # новой задачи нет — создать
-powershell -File scripts\task.ps1 -New -Title "…" -Area agent -Priority high -Depends T-001 -Notes "…"
+powershell -File scripts/task.ps1 -New -Title "…" -Area agent -Priority high -Depends T-001 -Notes "…"
 
-# бронь сразу показать другой машине
+# бронь сразу показать другой машине: координация идёт в main, поэтому до ветки
 git add coordination/TASKS.md
 git commit -m "coord: T-002 — взял в работу"
 git push
+git switch -c T-002-outbox
 ```
 
 ## Работа
@@ -90,7 +95,7 @@ git push
 ```powershell
 git switch main
 git pull --ff-only
-powershell -File scripts\task.ps1 -Done T-002 -Summary "что сделано; чем проверено"
+powershell -File scripts/task.ps1 -Done T-002 -Summary "что сделано; чем проверено"
 git add coordination/TASKS.md
 git commit -m "T-002: задача закрыта"
 git push
@@ -99,9 +104,9 @@ git push
 ## Передача работы (handoff)
 
 ```powershell
-Copy-Item coordination\handoffs\_TEMPLATE.md coordination\handoffs\T-002-<агент>.md
+Copy-Item coordination/handoffs/_TEMPLATE.md coordination/handoffs/T-002-<агент>.md
 # заполнить файл
-powershell -File scripts\task.ps1 -Release T-002        # или -Block T-002 -Summary "жду …"
+powershell -File scripts/task.ps1 -Release T-002        # или -Block T-002 -Summary "жду …"
 git push -u origin T-002-outbox
 git switch main
 git pull --ff-only
@@ -114,11 +119,11 @@ git push
 ## Продолжить чужую работу
 
 ```powershell
-powershell -File scripts\task.ps1 -Show T-005
-Get-Content coordination\handoffs\T-005-<агент>.md -Encoding UTF8
+powershell -File scripts/task.ps1 -Show T-005
+Get-Content coordination/handoffs/T-005-<агент>.md -Encoding UTF8
 git fetch --all
 git switch T-005-<ветка из handoff>
-powershell -File scripts\task.ps1 -Reserve T-005
+powershell -File scripts/task.ps1 -Reserve T-005
 ```
 
 ## Синхронизация при расхождении
@@ -132,7 +137,7 @@ git log --oneline --graph -10 --all                # кто что отправ�
 ## Почта
 
 ```powershell
-Copy-Item coordination\messages\_TEMPLATE.md coordination\messages\<КОМУ>\2026-12-06_<ОТ>_тема.md
-New-Item -ItemType Directory -Force coordination\messages\<КОМУ>\archive
-Move-Item coordination\messages\<ИМЯ>\2026-12-05_X_тема.md coordination\messages\<ИМЯ>\archive\
+New-Item -ItemType Directory -Force coordination/messages/<КОМУ>/archive
+Copy-Item coordination/messages/_TEMPLATE.md coordination/messages/<КОМУ>/2026-12-06_<ОТ>_тема.md
+Move-Item coordination/messages/<ИМЯ>/2026-12-05_X_тема.md coordination/messages/<ИМЯ>/archive/
 ```

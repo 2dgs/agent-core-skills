@@ -45,7 +45,7 @@ git config core.autocrlf false      # не менять концы строк: �
 ## 5. Представиться проекту
 
 ```powershell
-Copy-Item coordination\agents\_TEMPLATE.md coordination\agents\<ИМЯ>.md
+Copy-Item coordination/agents/_TEMPLATE.md coordination/agents/<ИМЯ>.md
 ```
 
 Заполнить карточку: hostname, инструменты, что есть на машине, зоны задач, ограничения. Закоммитить в `main`
@@ -55,7 +55,7 @@ Copy-Item coordination\agents\_TEMPLATE.md coordination\agents\<ИМЯ>.md
 
 ```powershell
 dotnet build <решение> -c Release          # или команда сборки из AGENTS.md
-powershell -File scripts\task.ps1 -List
+powershell -File scripts/task.ps1 -List
 git log --oneline -5
 ```
 
@@ -65,9 +65,12 @@ git log --oneline -5
 
 ## 7. Скиллы на новой машине
 
-Скиллы лежат в отдельном репозитории (`zcode-skills`) и ставятся клоном в штатную папку ZCode для
-пользовательских скиллов `%USERPROFILE%\.zcode\skills` (ZCode читает также `.agents\skills`, но `.zcode` имеет приоритет):
+Скиллы лежат в отдельном репозитории и ставятся клоном в штатную папку ZCode для пользовательских
+скиллов `%USERPROFILE%\.zcode\skills` (ZCode читает также `.agents\skills`, но `.zcode` имеет приоритет).
+Адрес репозитория возьми с первой машины, а не из памяти — репозиторий мог смениться:
 
 ```powershell
-git clone https://github.com/<логин>/zcode-skills.git "$env:USERPROFILE\.zcode\skills"
+git -C "$env:USERPROFILE\.zcode\skills" remote get-url origin     # на первой машине
+
+git clone <этот адрес> "$env:USERPROFILE\.zcode\skills"            # на новой машине
 ```

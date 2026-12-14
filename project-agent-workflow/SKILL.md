@@ -49,11 +49,15 @@ git status -sb                 # есть ли незакоммиченное? �
 git fetch --all --prune
 git switch main
 git pull --ff-only             # отказ = расхождение, см. §6
-type coordination\STATE.md     # где проект (или прочитать файл инструментом чтения)
-powershell -File scripts\task.ps1 -List -Status in-progress   # кто что держит (в т. ч. ВЫ с прошлой сессии)
-powershell -File scripts\task.ps1 -List                       # свободные задачи
-dir coordination\messages\<ИМЯ>                              # входящие сообщения
+powershell -File scripts/task.ps1 -List -Status in-progress   # кто что держит (в т. ч. ВЫ с прошлой сессии)
+powershell -File scripts/task.ps1 -List                       # свободные задачи
+ls coordination/messages/<ИМЯ>                                # входящие сообщения
 ```
+
+До и после команд прочитай инструментом чтения `coordination/STATE.md` (где проект) и каждое входящее
+сообщение — не через shell: так кириллица не зависит от кодировки консоли. Пути в командах — через `/`,
+они работают и в PowerShell, и в Git Bash (оболочка агента ZCode), где `\` съедается (`scripts\task.ps1`
+превращается в `scriptstask.ps1`).
 
 Что с этим делать:
 
@@ -75,16 +79,16 @@ dir coordination\messages\<ИМЯ>                              # входящи
 `critical` → `high`. Зону ответственности сверить со своей карточкой в `coordination/agents/`.
 
 ```powershell
-powershell -File scripts\task.ps1 -Show T-002                 # зависимости, notes, handoff
-powershell -File scripts\task.ps1 -Reserve T-002              # занято → скрипт откажет, взять другую
+powershell -File scripts/task.ps1 -Show T-002                 # зависимости, notes, handoff
+powershell -File scripts/task.ps1 -Reserve T-002              # занято → скрипт откажет, взять другую
+git add coordination/TASKS.md; git commit -m "coord: T-002 — взял в работу"; git push   # бронь видна другой машине: координация — в main
 git switch -c T-002-outbox                                     # ветка = задача: <Id>-<короткое-имя>
 ```
 
 - Порученной задачи нет в списке → создать: `task.ps1 -New -Title "…" -Area <область> -Priority <…> -Notes "…>"`,
   затем `-Reserve`. Полученный Id использовать в ветке и сообщениях.
-- Бронь сразу становится видна другой машине только после коммита: если берёте задачу надолго,
-  а вторая машина работает параллельно, — закоммитьте изменение `TASKS.md` (`coord: T-002 — взял в работу`)
-  и отправьте его сразу, не дожидаясь конца работы (см. §4, «бронь между машинами»).
+- Коммит брони идёт в `main`, а не в ветку: другая машина читает владельца из `main`, и без этого
+  шага задача выглядит для неё свободной. `git push` отклонён (кто-то успел раньше) — §4, «бронь между машинами».
 
 ## 3. Работа в ветке
 
@@ -127,7 +131,7 @@ git switch -c T-002-outbox                                     # ветка = з
 
    ```powershell
    git switch main; git pull --ff-only
-   powershell -File scripts\task.ps1 -Done T-002 -Summary "что сделано; чем проверено"
+   powershell -File scripts/task.ps1 -Done T-002 -Summary "что сделано; чем проверено"
    git add coordination/TASKS.md; git commit -m "T-002: задача закрыта"; git push
    ```
 
