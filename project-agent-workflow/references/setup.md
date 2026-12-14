@@ -5,13 +5,16 @@
 
 ## 1. Инструменты
 
+Git:
+
 ```powershell
 winget install --id Git.Git -e --source winget
-winget install --id GitHub.cli -e --source winget
 ```
 
-После установки открыть новое окно терминала (иначе `git` и `gh` не найдутся) и проверить: `git --version`,
-`gh --version`.
+После установки открыть новое окно терминала (иначе `git` не найдётся) и проверить: `git --version`.
+
+`gh` (установка, проверка, вход) — скилл **github:setup** (плагин github): gh-команды не запускать,
+пока его преflight не пройден. Токены и пароли у человека не просить.
 
 Автор коммитов (одна настройка на репозиторий; почту и имя спрашиваете у человека):
 
@@ -20,19 +23,15 @@ git config user.name "<имя>"
 git config user.email "<почта>"
 ```
 
-## 2. Вход в GitHub — делает человек
+## 2. Вход в GitHub — скилл github:setup
 
-```powershell
-gh auth login          # GitHub.com → HTTPS → Login with a web browser
-gh auth status
-```
+Браузерный вход и проверку выполняет скилл **github:setup** (плагин github) вместе с человеком.
 
 ## 3. Получить проект
 
+Клон — через скилл **github:repo** (плагин github). После клона:
+
 ```powershell
-cd <папка-для-проекта>
-git clone https://github.com/<логин>/<репозиторий>.git <имя-папки>
-cd <имя-папки>
 git config core.autocrlf false      # не менять концы строк: скрипты PowerShell чувствительны к BOM/кодировке
 ```
 

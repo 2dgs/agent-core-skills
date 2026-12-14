@@ -1,10 +1,12 @@
 # Команды — шпаргалка
 
-Все команды — из корня проекта. `T-002` и `T-002-outbox` заменяйте на свои.
+Все команды — из корня проекта. `12` и `12-outbox` заменяйте на свой номер issue и ветку.
+Механика gh — скиллы плагина github: `github:issue` (создание/просмотр/labels), `github:pr` (PR),
+`github:setup` (преflight gh); здесь — только порядок и правила проекта.
 
 Пути — через `/`: они одинаково работают в PowerShell и в Git Bash (оболочка агента ZCode).
-Строки с cmdlet (`Get-Content`, `Get-ChildItem`, `Copy-Item`, `New-Item`, `Move-Item`) — это PowerShell:
-в bash выполни их как `powershell -Command "<строка>"` или замени на `cat` / `ls` / `cp` / `mkdir -p` / `mv`.
+Строки с cmdlet (`Get-Content`, `Get-ChildItem`, `Copy-Item`, `New-Item`, `Move-Item`) в bash выполни
+как `powershell -Command "<строка>"` или замени на `cat` / `ls` / `cp`.
 Файлы читай инструментом чтения: без shell и без проблем с кодировкой кириллицы.
 
 ## Начало сессии
@@ -14,27 +16,28 @@ git status -sb
 git fetch --all --prune
 git switch main
 git pull --ff-only
-Get-Content coordination/STATE.md -Encoding UTF8
-powershell -File scripts/task.ps1 -List -Status in-progress
-powershell -File scripts/task.ps1 -List
-Get-ChildItem coordination/messages/<ИМЯ> -ErrorAction SilentlyContinue
+gh issue list --assignee @me --state open                    # мои незакрытые
+gh issue list --state open --search "no:assignee" -L 20     # свободные
+ls coordination/messages/<ИМЯ>                              # входящие сообщения
 ```
 
 ## Задача и ветка
 
 ```powershell
-powershell -File scripts/task.ps1 -Show T-002
-powershell -File scripts/task.ps1 -Reserve T-002
+gh issue view 12                       # описание, Depends:, кто держит (комментарии)
+gh issue edit 12 --add-assignee @me   # бронь = assignee
+gh issue comment 12 --body "reserve: <ИМЯ-агента>, ветка 12-outbox"   # кто именно держит
+git switch -c 12-outbox
 
-# новой задачи нет — создать
-powershell -File scripts/task.ps1 -New -Title "…" -Area agent -Priority high -Depends T-001 -Notes "…"
+# нужной задачи нет — создать; метки — один раз на репозиторий: gh label create area:agent --color 5319e7
+gh issue create --title "…" --label area:agent --label "priority: high" --body "Depends: #7. Что и зачем."
 
-# бронь сразу показать другой машине: координация идёт в main, поэтому до ветки
-git add coordination/TASKS.md
-git commit -m "coord: T-002 — взял в работу"
-git push
-git switch -c T-002-outbox
+# зависимость: каждый Depends: #N из тела должен быть закрыт
+gh issue view 7 --json state -q .state
 ```
+
+У машин общий GitHub-аккаунт: исключительность даёт assignee, «кто» — reserve-комментарий.
+Чужой reserve-комментарий в timeline раньше твоего — уступи и возьми другое.
 
 ## Работа
 
@@ -42,37 +45,30 @@ git switch -c T-002-outbox
 git status --short                 # что изменено
 git diff                           # что именно
 git add -A
-git commit -m "T-002: что сделано" -m "Проверено: dotnet build — 0 ошибок, 3 предупреждения (базовая линия)"
-git push -u origin T-002-outbox
+git commit -m "#12: что сделано" -m "Проверено: dotnet build — 0 ошибок, 3 предупреждения (базовая линия)"
+git push -u origin 12-outbox
 ```
 
 ## Pull request и слияние
 
 ```powershell
-gh pr create --fill
+gh pr create --fill --body "Задача #12.## Что сделано … ## Чем проверено …"
 gh pr list --assignee @me
 gh pr checks                       # если в репозитории есть проверки
-gh pr merge T-002-outbox --merge --delete-branch
+gh pr merge 12-outbox --merge --delete-branch
 ```
 
-Если рабочий каталог процесса отличается от папки проекта (запуск команд через другую оболочку/агента),
-`gh pr create --fill` не найдёт ветку — укажите всё явно:
-
-```powershell
-gh pr create --repo <логин>/<репозиторий> --head T-002-outbox --base main --title "T-002: …" --body "…"
-```
-
-Текст PR (заголовок = заголовок задачи, тело):
+Слияние — с сохранением коммитов (`--merge`), не сквошем: история по задачам нужна для разбора
+«кто когда что изменил». Тело PR:
 
 ```markdown
-Задача T-002.
+Задача #12.
 
 ## Что сделано
 - …
 
 ## Чем проверено
-- `dotnet build AppUpdate.sln -c Release` — 0 ошибок, 3 предупреждения (базовая линия)
-- …
+- `<команда>` — <результат>
 
 ## Не проверено
 - …
@@ -81,56 +77,49 @@ gh pr create --repo <логин>/<репозиторий> --head T-002-outbox --
 - …
 ```
 
-Только координация — без PR:
-
-```powershell
-git switch main
-git pull --ff-only
-git merge --no-ff T-002-outbox -m "T-002: слито"
-git push
-```
-
 ## Закрытие задачи
 
 ```powershell
 git switch main
 git pull --ff-only
-powershell -File scripts/task.ps1 -Done T-002 -Summary "что сделано; чем проверено"
-git add coordination/TASKS.md
-git commit -m "T-002: задача закрыта"
-git push
+gh issue close 12 --comment "Что сделано; чем проверено: <команда> — <результат>"
 ```
+
+Зависимые задачи разблокировались — комментарий в их issue.
 
 ## Передача работы (handoff)
 
 ```powershell
-Copy-Item coordination/handoffs/_TEMPLATE.md coordination/handoffs/T-002-<агент>.md
+Copy-Item coordination/handoffs/_TEMPLATE.md coordination/handoffs/12-<агент>.md
 # заполнить файл
-powershell -File scripts/task.ps1 -Release T-002        # или -Block T-002 -Summary "жду …"
-git push -u origin T-002-outbox
+gh issue edit 12 --remove-assignee @me          # или: gh issue edit 12 --add-label blocked
+git push -u origin 12-outbox
 git switch main
 git pull --ff-only
-git merge --no-ff T-002-outbox -m "T-002: промежуточное состояние (handoff)"
+git merge --no-ff 12-outbox -m "#12: промежуточное состояние (handoff)"
 git add coordination
-git commit -m "coord: T-002 — handoff"
+git commit -m "coord: #12 — handoff"
 git push
 ```
 
 ## Продолжить чужую работу
 
 ```powershell
-powershell -File scripts/task.ps1 -Show T-005
-Get-Content coordination/handoffs/T-005-<агент>.md -Encoding UTF8
+gh issue view 12
+Get-Content coordination/handoffs/12-<агент>.md -Encoding UTF8
 git fetch --all
-git switch T-005-<ветка из handoff>
-powershell -File scripts/task.ps1 -Reserve T-005
+git switch 12-outbox          # ветка из handoff
+gh issue edit 12 --add-assignee @me
+gh issue comment 12 --body "reserve: <ИМЯ-агента>, продолжаю с handoff"
 ```
+
+Закончив, удалить устаревший handoff.
 
 ## Синхронизация при расхождении
 
 ```powershell
 git pull --rebase origin main                      # своя ветка отстаёт от main
-git pull --rebase origin T-002-outbox              # ветку успели изменить сверху
+git pull --rebase origin 12-outbox                 # ветку успели изменить сверху
 git log --oneline --graph -10 --all                # кто что отправил
 ```
 
