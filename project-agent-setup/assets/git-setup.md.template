@@ -1,0 +1,111 @@
+# Подключение Git и второй машины
+
+Статус на {{DATE}}: {{GIT_STATUS}}. Подготовлено: `.gitignore` (что не входит в репозиторий),
+протокол работы (`coordination-protocol.md`).
+
+Что нужно от человека перед началом: разрешение установить Git и выбор удалённого репозитория
+(GitHub / GitLab / Gitea / свой сервер — любой, доступный обеим машинам).
+
+## 1. Установить Git (на каждой машине)
+
+```powershell
+winget install --id Git.Git -e --source winget
+```
+
+После установки открыть новое окно терминала и задать имя (для истории коммитов):
+
+```powershell
+git config --global user.name "{{AGENT_NAME}}"
+git config --global user.email "you@example.com"
+```
+
+Проверка: `git --version`.
+
+## 2. Создать репозиторий (на первой машине)
+
+```powershell
+cd {{PROJECT_DIR}}
+git init -b main
+git add -A
+git status            # проверить список: НЕ должно быть сборок, данных, больших бинарников
+git commit -m "Начало: исходники, документация, координация (структура AGENTS.md)"
+```
+
+Перед коммитом проверить (`git status --short`): в списке не должно быть папок из классов «результаты
+сборки» и «состояние» (см. таблицу в `coordination/STATE.md`). Ожидаемый объём — {{EXPECTED_REPO_SIZE}}.
+
+Про секреты: {{SECRETS_NOTE}}
+
+## 3. Подключить удалённый репозиторий
+
+```powershell
+git remote add origin <URL>
+git push -u origin main
+```
+
+## 4. Вторая машина
+
+```powershell
+cd <папка-для-проекта>
+git clone <URL> {{PROJECT_NAME}}
+cd {{PROJECT_NAME}}
+Copy-Item coordination\agents\_TEMPLATE.md coordination\agents\<ИМЯ-КОМПЬЮТЕРА.md   # заполнить карточку
+```
+
+Что появится на второй машине само: код, скрипты, документация, задачи, сообщения. Что **не** появится:
+
+| Нет на второй машине | Как получить |
+|---|---|
+{{SECOND_MACHINE_TABLE}}
+
+Зависимости скриптов от машины: {{MACHINE_SPECIFIC_PATHS}}
+
+## 5. Повседневный цикл
+
+Начало сессии:
+
+```powershell
+git pull --ff-only
+powershell -File {{TASK_SCRIPT}} -List
+```
+
+Работа:
+
+```powershell
+git switch -c T-002-short-name        # ветка = задача
+# ... изменения, проверки ...
+git add -A
+git commit -m "T-002: что сделано"
+git push -u origin T-002-short-name
+```
+
+Завершение: слияние в `main` (через pull request, если репозиторий его поддерживает, иначе локально):
+
+```powershell
+git switch main
+git pull --ff-only
+git merge --no-ff T-002-short-name
+git push
+powershell -File {{TASK_SCRIPT}} -Done T-002 -Summary "что сделано; чем проверено"
+git push
+```
+
+Правила:
+
+- Перед началом работы — `git pull`. Перед `git push` — `git pull --rebase`, если общая ветка `main` успела уйти вперёд.
+- `git push --force`, `git reset --hard`, `git clean -fd`, `git branch -D <чужая>` — только с согласования (`AGENTS.md` §2).
+- Коммит атомарный, сообщение начинается с номера задачи.
+- Состояние выполнения (данные, базы, сборки) через Git **не** передаётся никогда.
+
+## 6. Параллельная работа на одной машине: `git worktree`
+
+Вторая сессия на той же машине может работать в отдельном рабочем каталоге той же копии репозитория:
+
+```powershell
+git worktree add ..\{{PROJECT_NAME}}-wt\T-005 -b T-005-short-name main
+```
+
+(после проверки ветка сливается в `main`, каталог удаляется: `git worktree remove ..\{{PROJECT_NAME}}-wt\T-005`.)
+
+Ограничение: в worktree нет неотслеживаемых данных, поэтому там правят и собирают код, а запускают —
+из основной папки. Ресурсы из `coordination-protocol.md` §4 делятся так же, как между двумя агентами.

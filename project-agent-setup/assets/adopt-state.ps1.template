@@ -1,0 +1,82 @@
+﻿<#
+.SYNOPSIS
+Перенести «живое» состояние проекта из другой копии папки в эту (data, repo, журналы серверов).
+
+.DESCRIPTION
+Копия проекта (например, AGENT-v2 после реструктуризации) содержит снимок состояния серверов на
+момент копирования. Пока серверы работали из старой папки, база парка (last_seen обновляется при
+каждом опросе), каталог и журналы ушли вперёд. Скрипт подтягивает их в текущую папку, чтобы
+продолжить работу без потери состояния.
+
+Копируется (только добавление и замена, ничего не удаляется):
+    src\AppUpdate.Server\data\   data2\   (и любые другие data*)
+    src\AppUpdate.Server\repo\    repo2\   (и любые другие repo*)
+    build\logs\
+
+НЕ копирует: исходники, build\*.zip, run\, ProgramData агента.
+
+Безопасность: если из папки-источника запущен сервер AppUpdate.Server, скрипт отказывает —
+база SQLite копируется согласованно только при остановленном сервере. Остановите серверы командой
+scripts\dev-servers.ps1 -Action stop (только с согласования человека — AGENTS.md §2).
+
+.PARAMETER From
+Путь к папке-источнику (по умолчанию — соседняя папка AGENT).
+
+.PARAMETER WhatIf
+Показать, что будет скопировано, ничего не меняя.
+
+.EXAMPLE
+scripts\adopt-state.ps1 -From ..\<старая-папка-проекта> -WhatIf
+
+.EXAMPLE
+scripts\adopt-state.ps1 -From ..\<старая-папка-проекта>
+#>
+param(
+    [string]$From = (Join-Path (Split-Path -Parent $PSScriptRoot) '..\<старая-папка-проекта>'),
+    [switch]$WhatIf
+)
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+
+$root = Split-Path -Parent $PSScriptRoot
+$From = (Resolve-Path -LiteralPath $From).Path.TrimEnd('\')
+if ($From -eq $root.TrimEnd('\')) { [Console]::Error.WriteLine('Источник совпадает с текущей папкой.'); exit 2 }
+
+# 1. Сервер из папки-источника должен быть остановлен (иначе база скопируется несогласованно).
+$running = @(Get-CimInstance Win32_Process | Where-Object {
+    $_.Name -eq 'dotnet.exe' -and $_.CommandLine -like '*AppUpdate.Server.dll*' -and $_.CommandLine -like "*$From*"
+})
+if ($running.Count -gt 0 -and -not $WhatIf) {
+    foreach ($p in $running) { [Console]::Error.WriteLine("Запущен сервер из папки-источника: pid $($p.ProcessId).") }
+    [Console]::Error.WriteLine('Остановите серверы в папке-источнике и повторите: scripts\dev-servers.ps1 -Action stop (в папке-источнике).')
+    exit 1
+}
+
+# 2. Что копируем.
+$serverRel = 'src\AppUpdate.Server'
+$srcServer = Join-Path $From $serverRel
+$items = @()
+foreach ($d in @(Get-ChildItem -LiteralPath $srcServer -Directory | Where-Object { $_.Name -like 'data*' -or $_.Name -like 'repo*' })) {
+    $items += [pscustomobject]@{ Rel = "$serverRel\$($d.Name)"; Src = $d.FullName }
+}
+if (Test-Path -LiteralPath (Join-Path $From 'build\logs')) {
+    $items += [pscustomobject]@{ Rel = 'build\logs'; Src = (Join-Path $From 'build\logs') }
+}
+
+foreach ($i in $items) {
+    $dst = Join-Path $root $i.Rel
+    if ($WhatIf) {
+        $n = @(Get-ChildItem -LiteralPath $i.Src -Recurse -File -Force).Count
+        Write-Host ("[WhatIf] {0} -> {1}  ({2} файлов в источнике)" -f $i.Src, $dst, $n)
+        continue
+    }
+    New-Item -ItemType Directory -Force -Path $dst | Out-Null
+    # /E — с подкаталогами; без /MIR и /PURGE — в приёмнике ничего не удаляется.
+    robocopy $i.Src $dst /E /COPY:DAT /R:2 /W:2 /NP /NFL /NDL /NJH /NJS | Out-Null
+    if ($LASTEXITCODE -ge 8) { [Console]::Error.WriteLine("Ошибка копирования $($i.Src) (robocopy код $LASTEXITCODE)."); exit 1 }
+    Write-Host ("Скопировано: {0}" -f $i.Rel) -ForegroundColor Green
+}
+if ($WhatIf) { Write-Host 'Режим WhatIf: изменений нет.'; exit 0 }
+
+Write-Host 'Состояние перенесено. Запуск серверов из этой папки: scripts\dev-servers.ps1 -Action start' -ForegroundColor Green
+exit 0
