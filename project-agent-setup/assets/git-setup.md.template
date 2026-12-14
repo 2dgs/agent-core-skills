@@ -49,7 +49,7 @@ git push -u origin main
 cd <папка-для-проекта>
 git clone <URL> {{PROJECT_NAME}}
 cd {{PROJECT_NAME}}
-Copy-Item coordination\agents\_TEMPLATE.md coordination\agents\<ИМЯ-КОМПЬЮТЕРА.md   # заполнить карточку
+Copy-Item coordination/agents/_TEMPLATE.md coordination/agents/<ИМЯ-КОМПЬЮТЕРА.md   # заполнить карточку
 ```
 
 Что появится на второй машине само: код, скрипты, документация, задачи, сообщения. Что **не** появится:
@@ -87,6 +87,8 @@ git pull --ff-only
 git merge --no-ff T-002-short-name
 git push
 powershell -File {{TASK_SCRIPT}} -Done T-002 -Summary "что сделано; чем проверено"
+git add coordination/TASKS.md
+git commit -m "T-002: задача закрыта"
 git push
 ```
 
@@ -102,10 +104,10 @@ git push
 Вторая сессия на той же машине может работать в отдельном рабочем каталоге той же копии репозитория:
 
 ```powershell
-git worktree add ..\{{PROJECT_NAME}}-wt\T-005 -b T-005-short-name main
+git worktree add ../{{PROJECT_NAME}}-wt/T-005 -b T-005-short-name main
 ```
 
-(после проверки ветка сливается в `main`, каталог удаляется: `git worktree remove ..\{{PROJECT_NAME}}-wt\T-005`.)
+(после проверки ветка сливается в `main`, каталог удаляется: `git worktree remove ../{{PROJECT_NAME}}-wt/T-005`.)
 
 Ограничение: в worktree нет неотслеживаемых данных, поэтому там правят и собирают код, а запускают —
 из основной папки. Ресурсы из `coordination-protocol.md` §4 делятся так же, как между двумя агентами.
