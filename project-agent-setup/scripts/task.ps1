@@ -59,7 +59,8 @@ param(
     [string]$Area = '',
     [ValidateSet('critical', 'high', 'medium', 'low')]
     [string]$Priority = 'medium',
-    [string]$Depends = '',
+    # Массив приходит при вызове из PowerShell (-Depends T-001,T-003), строка с запятыми — через -File.
+    [string[]]$Depends = @(),
     [string]$Summary = '',
     [string]$Notes = '',
     [ValidateSet('open', 'in-progress', 'done', 'blocked', 'all')]
@@ -135,12 +136,19 @@ function Get-Field([string]$block, [string]$name) {
 function Set-Field([string]$block, [string]$name, [string]$value) {
     # Значение всегда в одну строку: перенос строки сломал бы разбор.
     $value = One-Line $value
+    # Склейка строками, а не шаблоном замены regex: в шаблоне "$1" и "$&" внутри значения
+    # (например, в Summary) превратились бы в куски старой строки.
+    $line = "- ${name}: $value"
     $rx = New-Object regex('(?m)^- ' + [regex]::Escape($name) + ': ([^\r\n]*)(\r?\n|$)')
-    if ($rx.IsMatch($block)) { return $rx.Replace($block, "- ${name}: $value" + '$2', 1) }
+    $m = $rx.Match($block)
+    if ($m.Success) {
+        return $block.Substring(0, $m.Index) + $line + $m.Groups[2].Value + $block.Substring($m.Index + $m.Length)
+    }
     # Поля в записи нет — добавляем его сразу после заголовка.
     $head = New-Object regex('(?m)^(### T-\d{3}[ \t]*)(\r?\n)')
-    if (-not $head.IsMatch($block)) { Fail "повреждена запись задачи: нет заголовка" 2 }
-    return $head.Replace($block, '$1$2' + "- ${name}: $value" + '$2', 1)
+    $hm = $head.Match($block)
+    if (-not $hm.Success) { Fail "повреждена запись задачи: нет заголовка" 2 }
+    return $block.Insert($hm.Index + $hm.Length, $line + $hm.Groups[2].Value)
 }
 
 function Save-Block([string]$text, [string]$taskId, [string]$block) {
@@ -358,16 +366,10 @@ function Invoke-New {
     foreach ($k in $idx.Keys) { $n = [int]$k.Substring(2); if ($n -gt $max) { $max = $n } }
     $newId = 'T-{0:d3}' -f ($max + 1)
     $dep = '-'
-    if (-not [string]::IsNullOrWhiteSpace($Depends)) {
-        $list = @()
-        foreach ($d in ($Depends -split ',')) {
-            $d = $d.Trim().ToUpper()
-            if ($d -eq '') { continue }
-            if (-not $idx.ContainsKey($d)) { Fail "зависимость $d не существует" 2 }
-            $list += $d
-        }
-        if ($list.Count -gt 0) { $dep = ($list | Select-Object -Unique) -join ', ' }
-    }
+    $list = @($Depends | ForEach-Object { "$_" -split '[,\s]+' } |
+        Where-Object { $_.Trim() } | ForEach-Object { $_.Trim().ToUpper() })
+    foreach ($d in $list) { if (-not $idx.ContainsKey($d)) { Fail "зависимость $d не существует" 2 } }
+    if ($list.Count -gt 0) { $dep = ($list | Select-Object -Unique) -join ', ' }
     if ([string]::IsNullOrWhiteSpace($Notes)) { $Notes = '-' }
     $lines = @(
         "### $newId",
@@ -381,8 +383,10 @@ function Invoke-New {
         "- result: -",
         "- notes: $(One-Line $Notes)"
     )
-    $block = ($lines -join "`n") + "`n"
-    Save-Text ($text.TrimEnd() + "`n`n" + $block)
+    # Концы строк — как в самом файле: иначе на CRLF-файле новая запись получит LF и окончания смешаются.
+    $eol = if ($text -match "`r`n") { "`r`n" } else { "`n" }
+    $block = ($lines -join $eol) + $eol
+    Save-Text ($text.TrimEnd() + $eol + $eol + $block)
     Write-Host "Создана задача ${newId}: $(One-Line $Title)"
 }
 
@@ -396,4 +400,6 @@ switch ($Command) {
     'Block'    { Invoke-Block }
     'Unblock'  { Invoke-Unblock }
     'New'      { Invoke-New }
+    # Без default опечатка в -Command уходила бы молча, с кодом 0.
+    default    { Fail "неизвестная команда '$Command'. Доступны: List, Show, Reserve, Release, Done, Reopen, Block, Unblock, New." 2 }
 }
