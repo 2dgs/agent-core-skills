@@ -76,9 +76,9 @@ print("\n== 3. bundled files referenced from SKILL.md ==")
 ref_re = re.compile(r"(?<![\w/\\])(assets|scripts|references)[\\/]([\w.\-]+)")
 for d in skill_dirs:
     text = (d / "SKILL.md").read_text(encoding="utf-8-sig")
-    # `scripts/...` belongs to the skill only when the skill has its own scripts/ folder;
-    # otherwise the doc is talking about the target project's scripts.
-    refs = sorted({f"{a}/{b}" for a, b in ref_re.findall(text) if a != "scripts" or (d / "scripts").exists()})
+    # assets/scripts/references belong to the skill itself only when the skill has that folder;
+    # otherwise the doc is talking about another skill or the target project (not checked here).
+    refs = sorted({f"{a}/{b}" for a, b in ref_re.findall(text) if (d / a).exists()})
     missing = [r for r in refs if not (d / r).exists()]
     print(f"  {d.name}: {len(refs)} refs checked" + (f"  missing: {missing}" if missing else ""))
     for r in missing:

@@ -38,12 +38,15 @@ has    "S1f clean after fix"                        "OK: all copies match"
 
 echo "##### S2  upstream branch is not 'main'"
 git init -q --bare -b master "$A/bare.git"
+# The source repo may be on a task branch (work happens in task branches), so the harness
+# takes whatever branch the clone checked out instead of assuming 'main'.
 git clone -q "$SRC" "$A/m" && snapshot "$A/m" && guard "$A/m" && git -C "$A/m" commit -qam "snapshot of working tree" \
-  && git -C "$A/m" remote set-url origin "$(cygpath -w "$A/bare.git")" && git -C "$A/m" push -q -u origin main:master
+  && git -C "$A/m" remote set-url origin "$(cygpath -w "$A/bare.git")" \
+  && MB="$(git -C "$A/m" rev-parse --abbrev-ref HEAD)" && git -C "$A/m" push -q -u origin "${MB}:master"
 run "$A/m/skills-sync/scripts/sync.ps1"
 has    "S2a current on a non-main upstream"         "up to date"
 hasnot "S2b no false warning"                       "WARN"
-echo x >> "$A/m/skills-sync/SKILL.md"; git -C "$A/m" commit -qam "newer commit"; git -C "$A/m" push -q origin main:master; git -C "$A/m" reset -q --hard HEAD~1
+echo x >> "$A/m/skills-sync/SKILL.md"; git -C "$A/m" commit -qam "newer commit"; git -C "$A/m" push -q origin "${MB}:master"; git -C "$A/m" reset -q --hard HEAD~1
 run "$A/m/skills-sync/scripts/sync.ps1"
 has "S2c behind is detected on a non-main upstream" "REPO BEHIND its upstream by 1"
 
