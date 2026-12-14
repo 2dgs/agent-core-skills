@@ -27,11 +27,16 @@ if (-not $repoSkills) {
 $ErrorActionPreference = 'Continue'
 git -C $repo fetch --quiet 2>$null
 if ($LASTEXITCODE -eq 0) {
-    $behind = git -C $repo rev-list --count HEAD..origin/main 2>$null
-    if ([int]$behind -gt 0) {
-        Write-Host "REPO BEHIND origin/main by $behind commit(s). Run: git -C `"$repo`" pull --ff-only"
+    $hasOrigin = git -C $repo rev-parse --verify --quiet origin/main
+    if (-not $hasOrigin) {
+        Write-Host "WARN: no origin/main configured; repo freshness unknown"
     } else {
-        Write-Host "repo up to date with origin/main"
+        $behind = git -C $repo rev-list --count HEAD..origin/main 2>$null
+        if ([int]$behind -gt 0) {
+            Write-Host "REPO BEHIND origin/main by $behind commit(s). Run: git -C `"$repo`" pull --ff-only"
+        } else {
+            Write-Host "repo up to date with origin/main"
+        }
     }
 } else {
     Write-Host "WARN: git fetch failed (not a git repo or no network); repo freshness unknown"
